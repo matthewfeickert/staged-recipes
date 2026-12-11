@@ -88,7 +88,11 @@ jobs:
 
           printf 'install PADForSFS\n' > install.ma5
           start=$(date +%s)
-          pixi run ma5 --forced --script install.ma5 2>&1 | tee install_log.txt
+          # ExpertMode.CreateDirectory (madanalysis/core/expert_mode.py:59) only
+          # anchors tools/PAD and tools/PADForMA5tune at the MA5 directory;
+          # tools/PADForSFS is created relative to the working directory, so
+          # run from MA5_BASE as upstream advises (upstream issue 236)
+          pixi run bash -c 'cd "${MA5_BASE}" && ma5 --forced --script "${0}"' "${PWD}/install.ma5" 2>&1 | tee install_log.txt
           echo "install PADForSFS took $(( $(date +%s) - start )) s"
 
           printf 'quit\n' > quit.ma5
