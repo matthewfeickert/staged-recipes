@@ -12,9 +12,11 @@ ma5 --help
 # into the installation
 find "${MA5_BASE}" -not -path '*/__pycache__*' | sort > files_before.txt
 
-# Invalid escape sequences are a SyntaxWarning since Python 3.12
-# (patches/fix-invalid-escape-sequences-in-string-literals.patch).
-# compile() instead of compileall so that nothing is written into the install.
+# Regression test for patches/fix-invalid-escape-sequences-in-string-literals.patch,
+# not a step users need: no module may emit a SyntaxWarning (Python >= 3.12)
+# when it is compiled, including modules the example analysis below does not
+# import. compile() instead of compileall so that nothing is written into the
+# install.
 python -W error::SyntaxWarning -c '
 import pathlib, sys
 root = pathlib.Path(sys.argv[1])
