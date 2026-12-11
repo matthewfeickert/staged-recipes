@@ -1,4 +1,4 @@
-From 962304a86e02a391bd4b23e13bbb4d8b8d3e0884 Mon Sep 17 00:00:00 2001
+From 71e51179ac567ca6f7643ed57488239442fa511e Mon Sep 17 00:00:00 2001
 From: Matthew Feickert <matthew.feickert@cern.ch>
 Date: Fri, 11 Dec 2026 11:50:44 -0700
 Subject: [PATCH] Add a prebuilt installation mode
@@ -18,9 +18,11 @@ particular not through the MadGraph5_aMC@NLO interface.
 
 Add a "prebuilt" option to installation_options.dat. When it is set and the
 libraries exist, BuildLibrary uses them as they are (unless the rebuild is
-requested with --build), and freeze_environment does not save the
-architecture file. Independently of the option, CreateSymLink leaves a link
-alone when it already resolves to the right target.
+requested with --build), freeze_environment does not save the architecture
+file, and the GitHub update check, which writes .github_meta.log into the
+installation, is skipped, as the package manager that provides the
+installation handles updates. Independently of the option, CreateSymLink
+leaves a link alone when it already resolves to the right target.
 
 Not reported upstream yet. Drop this patch if upstream provides an
 equivalent mechanism.
@@ -29,10 +31,10 @@ equivalent mechanism.
  madanalysis/core/main.py                   | 10 ++++++++++
  madanalysis/input/installation_options.dat |  1 +
  madanalysis/misc/freeze_environment.py     |  4 +++-
- madanalysis/system/checkup.py              |  9 +++++++++
+ madanalysis/system/checkup.py              | 13 +++++++++++++
  madanalysis/system/session_info.py         |  1 +
  madanalysis/system/user_info.py            |  3 +++
- 7 files changed, 28 insertions(+), 1 deletion(-)
+ 7 files changed, 32 insertions(+), 1 deletion(-)
 
 diff --git a/madanalysis/core/launcher.py b/madanalysis/core/launcher.py
 index c94a787..56dad5b 100644
@@ -95,7 +97,7 @@ index 5d5607c..185141e 100644
          os.environ.clear()
          os.environ.update(old_environ)
 diff --git a/madanalysis/system/checkup.py b/madanalysis/system/checkup.py
-index b12c7e9..9cfebf8 100644
+index b12c7e9..ee15a89 100644
 --- a/madanalysis/system/checkup.py
 +++ b/madanalysis/system/checkup.py
 @@ -145,6 +145,9 @@ class CheckUp():
@@ -121,6 +123,17 @@ index b12c7e9..9cfebf8 100644
          # Is there a previous link?
          if os.path.islink(destination):
              try:
+@@ -544,6 +553,10 @@ class CheckUp():
+         return True
+ 
+     def check_updates(self):
++        # A prebuilt installation is updated by the package manager that
++        # provides it, and the installation directory may be read-only
++        if self.session_info.prebuilt:
++            return True
+         github_repo = "https://api.github.com/repos/MadAnalysis/madanalysis5/releases/latest"
+         theCommands=['curl', '-s', github_repo]
+         ok, out = ShellCommand.ExecuteWithLog(
 diff --git a/madanalysis/system/session_info.py b/madanalysis/system/session_info.py
 index e43adf2..e48d2b6 100644
 --- a/madanalysis/system/session_info.py
