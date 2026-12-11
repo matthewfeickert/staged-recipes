@@ -89,6 +89,7 @@ tests:
       recipe:
         - run_test.sh
         - test_mg5_interface.py
+        - example.ma5
 
 about:
   homepage: https://github.com/MadAnalysis/madanalysis5

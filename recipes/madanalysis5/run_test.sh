@@ -24,15 +24,8 @@ for path in [*root.rglob("*.py"), root / "bin" / "ma5"]:
     compile(path.read_bytes(), str(path), "exec")
 ' "${MA5_BASE}"
 
-cat > example.ma5 <<EOT
-import ${MA5_BASE}/madanalysis/input/example.lhe as zz
-define mu = mu+ mu-
-plot MET
-plot PT(mu) 20 0 100
-plot M(mu+ mu-) 20 0 120
-reject (mu) PT < 5
-submit example
-EOT
+# example.ma5 imports the 10-event LHE file that ships with MadAnalysis 5
+cp "${MA5_BASE}/madanalysis/input/example.lhe" .
 ma5 --script example.ma5 2>&1 | tee ma5_log.txt
 
 # MA5 exits with status 0 on most errors
