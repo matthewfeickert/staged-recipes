@@ -5,26 +5,28 @@ get_MadAnalysis5_interpreter in madgraph/interface/common_run_interface.py
 """
 
 import logging
-import os
 import sys
+from pathlib import Path
 
-ma5_path = sys.argv[1]
+ma5_path = Path(sys.argv[1])
 
-assert os.path.isfile(os.path.join(ma5_path, "bin", "ma5"))
+assert (ma5_path / "bin" / "ma5").is_file()
 
-with open(os.path.join(ma5_path, "version.txt")) as version_file:
-    version_lines = [
-        line for line in version_file if line.startswith("MA5 version :")
-    ]
+version_lines = [
+    line
+    for line in (ma5_path / "version.txt").read_text().splitlines()
+    if line.startswith("MA5 version :")
+]
 assert len(version_lines) == 1, version_lines
 version = tuple(int(x) for x in version_lines[0].split(":")[1].strip().split("."))
 assert version >= (1, 6, 32), version
 
-sys.path.insert(0, ma5_path)
+# MG5aMC passes the path as a str, and MA5 builds paths by str concatenation
+sys.path.insert(0, str(ma5_path))
 from madanalysis.interpreter.ma5_interpreter import MA5Interpreter  # noqa: E402
 
 interpreter = MA5Interpreter(
-    ma5_path,
+    str(ma5_path),
     LoggerLevel=logging.INFO,
     LoggerStream=sys.stdout,
     forced=True,
