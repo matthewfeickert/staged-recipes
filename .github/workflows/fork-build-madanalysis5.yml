@@ -43,23 +43,29 @@ jobs:
 
       - name: Write variant config
         run: |
-          # Global pins as in staged-recipes CI (conda-forge-pinning, then
-          # .ci_support/<config>.yaml), restricted to one ROOT variant
-          pinning_dir="$(pixi exec --spec conda-forge-pinning -- bash -c 'echo $CONDA_PREFIX')"
-          cp "${pinning_dir}/conda_build_config.yaml" "${RUNNER_TEMP}/pinning.yaml"
-          cat > "${RUNNER_TEMP}/root.yaml" <<EOT
+          # As in a local staged-recipes build: .ci_support/<config>.yaml plus
+          # the global pins this recipe needs, for one ROOT variant
+          cat > "${RUNNER_TEMP}/pins.yaml" <<EOT
           root_base:
             - ${{ matrix.root.version }}
           root_cxx_standard:
             - ${{ matrix.root.cxx }}
+          fastjet_cxx:
+            - '3.5'
+          zlib:
+            - 1
+          delphes:
+            - 3.5.1
+          zip_keys:
+            - - root_base
+              - root_cxx_standard
           EOT
-          cat "${RUNNER_TEMP}/root.yaml"
+          cat "${RUNNER_TEMP}/pins.yaml"
 
       - name: Build and test
         run: |
           pixi exec --spec rattler-build -- rattler-build build \
             --recipe recipes/madanalysis5 \
-            -m "${RUNNER_TEMP}/pinning.yaml" \
             -m .ci_support/${{ matrix.config }}.yaml \
-            -m "${RUNNER_TEMP}/root.yaml" \
+            -m "${RUNNER_TEMP}/pins.yaml" \
             --output-dir "${RUNNER_TEMP}/output"
