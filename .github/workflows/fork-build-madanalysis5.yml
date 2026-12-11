@@ -1,0 +1,65 @@
+# Temporary workflow for building recipes/madanalysis5 on the fork.
+# Lives only on the ci/madanalysis5-build branch; never merge it.
+name: Fork build (madanalysis5)
+
+on:
+  push:
+    branches:
+      - ci/madanalysis5-build
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.config }} root ${{ matrix.root.version }} c++${{ matrix.root.cxx }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-latest, config: linux64, root: {version: "6.36.14", cxx: "20"}}
+          - {runner: ubuntu-latest, config: linux64, root: {version: "6.38.6", cxx: "20"}}
+          - {runner: ubuntu-latest, config: linux64, root: {version: "6.38.6", cxx: "23"}}
+          - {runner: ubuntu-latest, config: linux64, root: {version: "6.40.4", cxx: "20"}}
+          - {runner: ubuntu-latest, config: linux64, root: {version: "6.40.4", cxx: "23"}}
+          - {runner: macos-15-intel, config: osx64, root: {version: "6.36.14", cxx: "20"}}
+          - {runner: macos-15-intel, config: osx64, root: {version: "6.38.6", cxx: "20"}}
+          - {runner: macos-15-intel, config: osx64, root: {version: "6.38.6", cxx: "23"}}
+          - {runner: macos-15-intel, config: osx64, root: {version: "6.40.4", cxx: "20"}}
+          - {runner: macos-15-intel, config: osx64, root: {version: "6.40.4", cxx: "23"}}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          run-install: false
+
+      - name: Write variant config
+        run: |
+          # Global pins as in staged-recipes CI (conda-forge-pinning, then
+          # .ci_support/<config>.yaml), restricted to one ROOT variant
+          pinning_dir="$(pixi exec --spec conda-forge-pinning -- bash -c 'echo $CONDA_PREFIX')"
+          cp "${pinning_dir}/conda_build_config.yaml" "${RUNNER_TEMP}/pinning.yaml"
+          cat > "${RUNNER_TEMP}/root.yaml" <<EOT
+          root_base:
+            - ${{ matrix.root.version }}
+          root_cxx_standard:
+            - ${{ matrix.root.cxx }}
+          EOT
+          cat "${RUNNER_TEMP}/root.yaml"
+
+      - name: Build and test
+        run: |
+          pixi exec --spec rattler-build -- rattler-build build \
+            --recipe recipes/madanalysis5 \
+            -m "${RUNNER_TEMP}/pinning.yaml" \
+            -m .ci_support/${{ matrix.config }}.yaml \
+            -m "${RUNNER_TEMP}/root.yaml" \
+            --output-dir "${RUNNER_TEMP}/output"
