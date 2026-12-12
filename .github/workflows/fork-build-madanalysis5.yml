@@ -70,44 +70,27 @@ jobs:
             -m "${RUNNER_TEMP}/pins.yaml" \
             --output-dir "${RUNNER_TEMP}/output"
 
-      # Experiment: install PADForSFS into an environment with the package
-      # just built, to see whether it works and how large it is. One ROOT
-      # variant per platform is enough.
-      - name: Install PADForSFS into a test environment
+      # Experiment: run "install PAD" (which also installs PADForSFS) in an
+      # environment with the package just built. One ROOT variant per platform
+      # is enough.
+      - name: Install PAD into a test environment
         if: matrix.root.version == '6.40.4' && matrix.root.cxx == '20'
-        # An experiment: do not let it mask the result of the build and tests
+        # Depends on slow external servers: do not mask the build result
         continue-on-error: true
+        timeout-minutes: 150
         run: |
           set -x
-          ls -l "${RUNNER_TEMP}"/output/*/madanalysis5-*.conda
           mkdir -p "${RUNNER_TEMP}/padtest"
           cd "${RUNNER_TEMP}/padtest"
           pixi init --channel "file://${RUNNER_TEMP}/output" --channel conda-forge
           pixi add madanalysis5
-          pixi run bash -c 'echo "MA5_BASE=${MA5_BASE}"; du -sh "${MA5_BASE}"'
-
-          printf 'install PADForSFS\n' > install.ma5
+          printf 'install PAD\n' > install.ma5
           start=$(date +%s)
-          # ExpertMode.CreateDirectory (madanalysis/core/expert_mode.py:59) only
-          # anchors tools/PAD and tools/PADForMA5tune at the MA5 directory;
-          # tools/PADForSFS is created relative to the working directory, so
-          # run from MA5_BASE as upstream advises (upstream issue 236)
-          pixi run bash -c 'cd "${MA5_BASE}" && ma5 --forced --script "${0}"' "${PWD}/install.ma5" 2>&1 | tee install_log.txt
-          echo "install PADForSFS took $(( $(date +%s) - start )) s"
-
+          pixi run ma5 --forced --script install.ma5 2>&1 | tee install_log.txt
+          echo "install PAD took $(( $(date +%s) - start )) s"
+          pixi run bash -c 'du -sh "${MA5_BASE}"/tools/PAD*; tail -n 40 "${MA5_BASE}"/tools/PAD/Build/compilation.log "${MA5_BASE}"/tools/PAD/Logs/compilation.log' || true
           printf 'quit\n' > quit.ma5
           pixi run ma5 --forced --script quit.ma5 2>&1 | tee check_log.txt
-          grep -E 'PADForSFS' check_log.txt || true
-
-          pixi run bash -c '
-            pad="${MA5_BASE}/tools/PADForSFS"
-            test -d "${pad}" || { echo "no ${pad}"; exit 1; }
-            echo "== total size"; du -sh "${pad}"
-            echo "== largest subdirectories"; du -h --max-depth=3 "${pad}" 2>/dev/null | sort -rh | head -20 || du -h -d 3 "${pad}" | sort -rh | head -20
-            echo "== number of analyses (Analyzer/*.cpp)"; ls "${pad}"/Build/SampleAnalyzer/User/Analyzer/*.cpp | wc -l
-            echo "== SFS cards"; ls "${pad}"/Input/Cards | wc -l
-            echo "== compiled files"; find "${pad}" \( -name "*.so" -o -name "*.o" -o -name "MadAnalysis5job" \) -exec ls -l {} + | sort -k5 -n | tail -10
-            echo "== tarball of the installed PADForSFS (proxy for a package)"; if command -v zstd >/dev/null; then tar -C "${MA5_BASE}/tools" -cf - PADForSFS | zstd -19 -T0 | wc -c; else tar -C "${MA5_BASE}/tools" -czf - PADForSFS | wc -c; fi
-            echo "== whole environment"; du -sh "${CONDA_PREFIX}"
-          '
-          grep -q "PADForSFS *\[OK\]" check_log.txt
+          grep -E 'PAD|Delphes' check_log.txt
+          grep -q "PADForSFS *.*OK" check_log.txt
+          grep -q "PAD  *.*OK" check_log.txt

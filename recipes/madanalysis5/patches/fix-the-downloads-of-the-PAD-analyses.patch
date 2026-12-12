@@ -1,0 +1,80 @@
+From 38e3612d19563d5185756b98b6a4abee60c7d770 Mon Sep 17 00:00:00 2001
+From: Matthew Feickert <matthew.feickert@cern.ch>
+Date: Sat, 12 Dec 2026 02:51:00 -0700
+Subject: [PATCH] Fix the downloads of the PAD analyses
+
+The UCLouvain Dataverse, which hosts the analyses of the PAD, PADForMA5tune
+and PADForSFS, sends its files without a Content-Length header. wget() then
+gives up with "Bad description for <url>" and the installation fails.
+UrlAccess() also never recovers from a failed attempt, as its "ok" flag
+stays False when a later attempt succeeds.
+
+Download files of unknown size, and evaluate each attempt separately. Both
+are fixed on the upstream multiweight-light branch
+(https://github.com/MadAnalysis/madanalysis5 commits 91449001 and a7e200ff).
+Drop this patch at the first release made from that branch.
+---
+ madanalysis/install/install_service.py | 19 ++++++-------------
+ 1 file changed, 6 insertions(+), 13 deletions(-)
+
+diff --git a/madanalysis/install/install_service.py b/madanalysis/install/install_service.py
+index 90cf0d5..46dbbca 100644
+--- a/madanalysis/install/install_service.py
++++ b/madanalysis/install/install_service.py
+@@ -56,6 +56,8 @@ class InstallService():
+ 
+     @staticmethod
+     def reporthook2(bytes_so_far, chunk_size, total_size):
++        if total_size <= 0: # unknown size
++            return
+         percent = float(bytes_so_far) / total_size
+         percent = round(percent*100, 2)
+         sys.stdout.write("             --> Download "+\
+@@ -222,24 +224,15 @@ class InstallService():
+ 
+             # Decoding the size of the remote file
+             logging.getLogger('MA5').debug('Decoding the size of the remote file...')
+-            sizeURLFile = 0                    
++            sizeURLFile = -1 # unknown: the server sends no Content-Length
+             try:
+                 if six.PY2:
+                     sizeURLFile = int(info.info().getheaders("Content-Length")[0])
+                 else:
+                     sizeURLFile = int(info.info().get("Content-Length"))
+             except Exception as err:
+-                print(err)
++                logging.getLogger('MA5').debug(err)
+                 logging.getLogger('MA5').debug('-> Problem to decode it')
+-                logging.getLogger('MA5').warning("Bad description for "+url)
+-                result="ERROR"
+-                error=True
+-
+-                # Write download status in the log file
+-                log.write(url+' : '+result+'\n')
+-
+-                # skip the file
+-                continue
+             logging.getLogger('MA5').debug('-> size='+str(sizeURLFile))
+ 
+             # Does the file exist locally?
+@@ -356,7 +349,7 @@ class InstallService():
+             modeSSL = False
+ 
+         # Try to access
+-        ok=True
++        ok=False
+         for nAttempt in range(0,nMaxAttempts):
+             if nAttempt>0:
+                 logging.getLogger('MA5').warning("New attempt to access the url: "+url)
+@@ -368,10 +361,10 @@ class InstallService():
+                     info = six.moves.urllib.request.urlopen(url, context=ssl._create_unverified_context())
+                 else:
+                     info = six.moves.urllib.request.urlopen(url)
++                ok=True
+             except Exception as err:
+                 logging.getLogger('MA5').debug(err)
+                 logging.getLogger('MA5').warning("Impossible to access the url: "+url)
+-                ok=False
+             if ok:
+                 break
+ 

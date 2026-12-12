@@ -1,0 +1,29 @@
+From 211ca3e46f4263ebc1500d2cf6094e6ee0bc1e89 Mon Sep 17 00:00:00 2001
+From: Matthew Feickert <matthew.feickert@cern.ch>
+Date: Sat, 12 Dec 2026 02:51:01 -0700
+Subject: [PATCH] Install PADForSFS into the MadAnalysis 5 directory
+
+ExpertMode.CreateDirectory creates tools/PAD and tools/PADForMA5tune in the
+MadAnalysis 5 directory, but tools/PADForSFS relative to the working
+directory. So "install PADForSFS" and "install PAD", which installs
+PADForSFS first, only work when ma5 is started in its own directory.
+Otherwise they fail with "Impossible to create the directory".
+
+Not reported upstream yet.
+---
+ madanalysis/core/expert_mode.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/madanalysis/core/expert_mode.py b/madanalysis/core/expert_mode.py
+index 268470e..b873089 100644
+--- a/madanalysis/core/expert_mode.py
++++ b/madanalysis/core/expert_mode.py
+@@ -56,7 +56,7 @@ class ExpertMode:
+         # Getting the full path
+         self.path = os.path.expanduser(name)
+         if not self.path.startswith('/'):
+-            if name in ['tools/PAD', 'tools/PADForMA5tune']:
++            if name in ['tools/PAD', 'tools/PADForMA5tune', 'tools/PADForSFS']:
+                 self.path = self.main.archi_info.ma5dir+'/'+self.path
+             else:
+                 self.path = self.main.currentdir+'/'+self.path
