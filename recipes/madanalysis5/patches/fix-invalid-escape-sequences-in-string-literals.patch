@@ -1,4 +1,4 @@
-From a1a4da1253939d937327b23d57fa0a44a583c6d8 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Matthew Feickert <matthew.feickert@cern.ch>
 Date: Fri, 11 Dec 2026 13:08:36 -0700
 Subject: [PATCH] Fix invalid escape sequences in string literals
@@ -25,7 +25,7 @@ and after.
  7 files changed, 46 insertions(+), 46 deletions(-)
 
 diff --git a/madanalysis/IOinterface/latex_report_writer.py b/madanalysis/IOinterface/latex_report_writer.py
-index b88a7c0..24cf22e 100644
+index b0e4db3..9d08049 100644
 --- a/madanalysis/IOinterface/latex_report_writer.py
 +++ b/madanalysis/IOinterface/latex_report_writer.py
 @@ -187,13 +187,13 @@ class LATEXReportWriter(TextFileWriter.TextFileWriter):
@@ -45,7 +45,7 @@ index b88a7c0..24cf22e 100644
                  self.file.write("}& {\\cellcolor{"+ColorType.convert2string(color)+"}")
  
 diff --git a/madanalysis/IOinterface/text_report.py b/madanalysis/IOinterface/text_report.py
-index 130aad6..f8d0568 100644
+index 710c270..3c2eef7 100644
 --- a/madanalysis/IOinterface/text_report.py
 +++ b/madanalysis/IOinterface/text_report.py
 @@ -33,8 +33,8 @@ class TextReport():
@@ -60,7 +60,7 @@ index 130aad6..f8d0568 100644
          def __init__(self,text,font,color,script):
              self.text   = text
 diff --git a/madanalysis/core/launcher.py b/madanalysis/core/launcher.py
-index 56dad5b..fb8dcca 100644
+index 882c747..26f7dba 100644
 --- a/madanalysis/core/launcher.py
 +++ b/madanalysis/core/launcher.py
 @@ -236,12 +236,12 @@ def MainSession(mode,arglist,ma5dir,version,date):
@@ -83,7 +83,7 @@ index 56dad5b..fb8dcca 100644
      logging.getLogger('MA5').info("*   MA5 release : " + "%-24s" % main.archi_info.ma5_version + \
                                    "%+15s" % main.archi_info.ma5_date  + "   *")
 diff --git a/madanalysis/fastsim/ast.py b/madanalysis/fastsim/ast.py
-index ab361b6..623e3b7 100644
+index 3598568..c8f0d37 100644
 --- a/madanalysis/fastsim/ast.py
 +++ b/madanalysis/fastsim/ast.py
 @@ -191,7 +191,7 @@ class AST:
@@ -96,7 +96,7 @@ index ab361b6..623e3b7 100644
                  new_formula.append(new_leaf)
                  self.leaves.append(new_leaf)
 diff --git a/madanalysis/interpreter/interpreter.py b/madanalysis/interpreter/interpreter.py
-index b812564..a56bcf7 100644
+index 600c4c4..9dce414 100644
 --- a/madanalysis/interpreter/interpreter.py
 +++ b/madanalysis/interpreter/interpreter.py
 @@ -506,12 +506,12 @@ class Interpreter(InterpreterBase):
@@ -116,7 +116,7 @@ index b812564..a56bcf7 100644
                                                if len(p)>to_rm]                
              # correct wrong splitting with '-'
 diff --git a/madanalysis/layout/plotflow.py b/madanalysis/layout/plotflow.py
-index 6ef6f69..e993fb5 100644
+index b8a7bf6..6ba1089 100644
 --- a/madanalysis/layout/plotflow.py
 +++ b/madanalysis/layout/plotflow.py
 @@ -663,7 +663,7 @@ class PlotFlow:
@@ -147,7 +147,7 @@ index 6ef6f69..e993fb5 100644
              outputPy.write('    plt.xticks(xData, xLabels, rotation="vertical")\n')
              outputPy.write('\n')
 diff --git a/madanalysis/observable/observable_list.py b/madanalysis/observable/observable_list.py
-index 4708c4f..c33f8c9 100644
+index b8c3b87..c3ca3f9 100644
 --- a/madanalysis/observable/observable_list.py
 +++ b/madanalysis/observable/observable_list.py
 @@ -47,7 +47,7 @@ SQRTS = ObservableBase(
@@ -368,6 +368,3 @@ index 4708c4f..c33f8c9 100644
  )
  
  N = ObservableBase(
--- 
-2.56.1
-

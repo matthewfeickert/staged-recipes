@@ -1,4 +1,4 @@
-From c70f3253330f5e5784a31c0d1175b2205f5dc9d9 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Matthew Feickert <matthew.feickert@cern.ch>
 Date: Sat, 12 Dec 2026 02:50:59 -0700
 Subject: [PATCH] Delete Delphes before its reader and writer
@@ -20,7 +20,7 @@ made from that branch.
  2 files changed, 4 insertions(+), 2 deletions(-)
 
 diff --git a/tools/SampleAnalyzer/Interfaces/delphes/DetectorDelphes.cpp b/tools/SampleAnalyzer/Interfaces/delphes/DetectorDelphes.cpp
-index 0cfa92f..4a0400a 100644
+index 952f648..5e3c983 100644
 --- a/tools/SampleAnalyzer/Interfaces/delphes/DetectorDelphes.cpp
 +++ b/tools/SampleAnalyzer/Interfaces/delphes/DetectorDelphes.cpp
 @@ -233,9 +233,10 @@ void DetectorDelphes::Finalize()
@@ -36,7 +36,7 @@ index 0cfa92f..4a0400a 100644
  
  void DetectorDelphes::StoreEventHeader(SampleFormat& mySample, EventFormat& myEvent)
 diff --git a/tools/SampleAnalyzer/Interfaces/delphesMA5tune/DetectorDelphesMA5tune.cpp b/tools/SampleAnalyzer/Interfaces/delphesMA5tune/DetectorDelphesMA5tune.cpp
-index 9156dde..acb3b3e 100644
+index 0203fef..c8ed642 100644
 --- a/tools/SampleAnalyzer/Interfaces/delphesMA5tune/DetectorDelphesMA5tune.cpp
 +++ b/tools/SampleAnalyzer/Interfaces/delphesMA5tune/DetectorDelphesMA5tune.cpp
 @@ -238,9 +238,10 @@ void DetectorDelphesMA5tune::Finalize()
