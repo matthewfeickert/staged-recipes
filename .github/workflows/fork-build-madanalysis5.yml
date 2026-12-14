@@ -1,0 +1,219 @@
+# Temporary workflow for building recipes/madanalysis5 on the fork.
+# Lives only on the ci/madanalysis5-v1.11.3-build branch; never merge it.
+name: Fork build (madanalysis5)
+
+on:
+  push:
+    branches:
+      - ci/madanalysis5-v1.11.3-build
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker-linux64:
+    # As the staged-recipes Azure linux_64 job: the build and the recipe tests
+    # run in conda-forge's Docker image, which, unlike GitHub's runners, has no
+    # system make or other build tools
+    name: linux64 in conda-forge Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run docker build
+        run: |
+          mkdir -p build_artifacts/{noarch,linux-64}/
+          export CI=azure
+          export CONFIG=linux64
+          export DOCKER_IMAGE=quay.io/condaforge/linux-anvil-x86_64:alma9
+          export AZURE=True
+          .scripts/run_docker_build.sh
+
+  build:
+    name: ${{ matrix.config }} root ${{ matrix.root.version }} c++${{ matrix.root.cxx }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-latest, config: linux64, root: {version: "6.36.14", cxx: "20"}}
+          - {runner: ubuntu-latest, config: linux64, root: {version: "6.38.6", cxx: "20"}}
+          - {runner: ubuntu-latest, config: linux64, root: {version: "6.38.6", cxx: "23"}}
+          - {runner: ubuntu-latest, config: linux64, root: {version: "6.40.4", cxx: "20"}}
+          - {runner: ubuntu-latest, config: linux64, root: {version: "6.40.4", cxx: "23"}}
+          - {runner: macos-15-intel, config: osx64, root: {version: "6.36.14", cxx: "20"}}
+          - {runner: macos-15-intel, config: osx64, root: {version: "6.38.6", cxx: "20"}}
+          - {runner: macos-15-intel, config: osx64, root: {version: "6.38.6", cxx: "23"}}
+          - {runner: macos-15-intel, config: osx64, root: {version: "6.40.4", cxx: "20"}}
+          - {runner: macos-15-intel, config: osx64, root: {version: "6.40.4", cxx: "23"}}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          run-install: false
+
+      - name: Write variant config
+        run: |
+          # As in a local staged-recipes build: .ci_support/<config>.yaml plus
+          # the global pins this recipe needs, for one ROOT variant
+          cat > "${RUNNER_TEMP}/pins.yaml" <<EOT
+          root_base:
+            - ${{ matrix.root.version }}
+          root_cxx_standard:
+            - ${{ matrix.root.cxx }}
+          fastjet_cxx:
+            - '3.5'
+          zlib:
+            - 1
+          delphes:
+            - 3.5.1
+          zip_keys:
+            - - root_base
+              - root_cxx_standard
+          EOT
+          cat "${RUNNER_TEMP}/pins.yaml"
+
+      - name: Build and test
+        run: |
+          pixi exec --spec rattler-build -- rattler-build build \
+            --recipe recipes/madanalysis5 \
+            -m .ci_support/${{ matrix.config }}.yaml \
+            -m "${RUNNER_TEMP}/pins.yaml" \
+            --output-dir "${RUNNER_TEMP}/output"
+
+      # Regression test for the PADForSFS detection backport, independent of
+      # the UCLouvain Dataverse: a minimal PADForSFS that is complete, one
+      # with an analysis file missing, and one with only analysisList.h, which
+      # is what a failed installation leaves behind
+      - name: PADForSFS detection
+        if: matrix.root.version == '6.40.4' && matrix.root.cxx == '20'
+        run: |
+          set -x
+          mkdir -p "${RUNNER_TEMP}/detecttest"
+          cd "${RUNNER_TEMP}/detecttest"
+          pixi init --channel "file://${RUNNER_TEMP}/output" --channel conda-forge
+          pixi add madanalysis5
+          printf 'quit\n' > quit.ma5
+          cat > fake_sfs.sh <<'EOS'
+          set -eu
+          sfs="${CONDA_PREFIX}/lib/madanalysis5/tools/PADForSFS"
+          analyzer="${sfs}/Build/SampleAnalyzer/User/Analyzer"
+          rm -rf "${sfs}"
+          mkdir -p "${sfs}/Input/Cards" "${analyzer}"
+          echo x > "${analyzer}/analysisList.h"
+          if [ "$1" = failed ]; then exit 0; fi
+          printf 'card.ma5 | ana_a\n' > "${sfs}/Input/recast_config.dat"
+          echo x > "${sfs}/Input/Cards/card.ma5"
+          for ext in cpp h info; do echo x > "${analyzer}/ana_a.${ext}"; done
+          if [ "$1" = missing ]; then rm "${analyzer}/ana_a.cpp"; fi
+          EOS
+          for state in complete missing failed; do
+            pixi run bash fake_sfs.sh "${state}"
+            pixi run ma5 --forced --script quit.ma5 2>&1 | tee "detect_${state}.txt"
+            grep "PADForSFS" "detect_${state}.txt"
+          done
+          grep -q "PADForSFS *.*OK" detect_complete.txt
+          if grep -q "PADForSFS *.*OK" detect_missing.txt; then exit 1; fi
+          if grep -q "PADForSFS *.*OK" detect_failed.txt; then exit 1; fi
+
+      # Experiment: run "install PAD" (which also installs PADForSFS) in an
+      # environment with the package just built. One ROOT variant per platform
+      # is enough.
+      - name: Install PAD into a test environment
+        if: matrix.root.version == '6.40.4' && matrix.root.cxx == '20'
+        timeout-minutes: 150
+        run: |
+          set -x
+          mkdir -p "${RUNNER_TEMP}/padtest"
+          cd "${RUNNER_TEMP}/padtest"
+          pixi init --channel "file://${RUNNER_TEMP}/output" --channel conda-forge
+          pixi add madanalysis5
+          # spey-pyhf and pyhf come from conda-forge
+          pixi list "madanalysis5|spey|pyhf"
+          # Hash every file the madanalysis5 package installed. pixi hardlinks
+          # them from its cache, so "install PAD" must not modify any of them.
+          cat > hash_pkg.py <<'EOP'
+          import glob, hashlib, json, os
+          prefix = os.environ["CONDA_PREFIX"]
+          (meta,) = glob.glob(f"{prefix}/conda-meta/madanalysis5-*.json")
+          for f in sorted(json.load(open(meta))["files"]):
+              path = os.path.join(prefix, f)
+              if os.path.islink(path):
+                  print("link ->", os.readlink(path), f)
+                  continue
+              with open(path, "rb") as fh:
+                  print(hashlib.sha256(fh.read()).hexdigest(), f)
+          EOP
+          pixi run python hash_pkg.py > hashes_before.txt
+          wc -l hashes_before.txt
+          printf 'install PAD\n' > install.ma5
+          start=$(date +%s)
+          # From a directory other than the MA5 one, as users do
+          pixi run ma5 --forced --script install.ma5 2>&1 | tee install_log.txt
+          echo "install PAD took $(( $(date +%s) - start )) s"
+          pixi run bash -c 'du -sh "${MA5_BASE}"/tools/PAD*; tail -n 40 "${MA5_BASE}"/tools/PAD/Build/compilation.log "${MA5_BASE}"/tools/PAD/Logs/compilation.log' || true
+          printf 'quit\n' > quit.ma5
+          pixi run ma5 --forced --script quit.ma5 2>&1 | tee check_log.txt
+          grep -E 'PAD|Delphes' check_log.txt
+          grep -q "PADForSFS *.*OK" check_log.txt
+          grep -q "PAD  *.*OK" check_log.txt
+
+      - name: Recast with PAD and PADForSFS analyses
+        if: matrix.root.version == '6.40.4' && matrix.root.cxx == '20'
+        timeout-minutes: 120
+        working-directory: ${{ runner.temp }}/padtest
+        run: |
+          set -x
+          # 10,000 Z -> ee events from the Delphes quick start
+          curl -fsSL -o z_ee.hep.gz https://github.com/hep-packaging-coordination/conda-forge-test-files/raw/refs/heads/main/delphes/z_ee.hep.gz
+          # Two Delphes based PAD analyses and one SFS based PADForSFS one
+          cat > card.dat <<'EOC'
+          # AnalysisName               PADType    Switch     DetectorCard
+          atlas_susy_2016_07            v1.2        on    delphes_card_atlas_exot_2015_03.tcl
+          cms_sus_16_048                v1.2        on    delphes_card_cms_sus_16_048.tcl
+          atlas_susy_2019_09            vSFS        on    sfs_card_atlas_susy_2018_16.ma5
+          EOC
+          cat > recast.ma5 <<'EOC'
+          set main.recast = on
+          set main.recast.card_path = card.dat
+          import z_ee.hep.gz as zee
+          set zee.xsection = 1000.
+          submit recast
+          EOC
+          start=$(date +%s)
+          pixi run ma5 --recolevel --forced --script recast.ma5 2>&1 | tee recast_log.txt
+          echo "recast took $(( $(date +%s) - start )) s"
+          grep -q "Well done" recast_log.txt
+          # spey logs an error when it can't fetch the BibTeX for the citations
+          # from INSPIRE or Zenodo and goes on, so that one doesn't count
+          if grep -E "ERROR|Traceback" recast_log.txt | grep -v "Spey - ERROR: Can not connect to the internet"; then exit 1; fi
+          summary=recast/Output/SAF/CLs_output_summary.dat
+          cat "${summary}"
+          for a in atlas_susy_2016_07 cms_sus_16_048 atlas_susy_2019_09; do
+            grep -q "${a}" "${summary}"
+            ls recast/Output/SAF/zee/${a}/Cutflows/ | head -3
+          done
+          # Events reach the analyses: the first cuts of a cutflow
+          head -30 recast/Output/SAF/zee/cms_sus_16_048/Cutflows/stop_lowMET_PT_5to12.saf
+
+      - name: Package files are unchanged and PAD survives a reinstall
+        if: matrix.root.version == '6.40.4' && matrix.root.cxx == '20'
+        working-directory: ${{ runner.temp }}/padtest
+        run: |
+          set -x
+          pixi run python hash_pkg.py > hashes_after.txt
+          diff hashes_before.txt hashes_after.txt
+          pixi reinstall madanalysis5
+          pixi run python hash_pkg.py > hashes_reinstall.txt
+          diff hashes_before.txt hashes_reinstall.txt
+          pixi run ma5 --forced --script quit.ma5 2>&1 | tee check_log2.txt
+          grep -q "PADForSFS *.*OK" check_log2.txt
+          grep -q "PAD  *.*OK" check_log2.txt
