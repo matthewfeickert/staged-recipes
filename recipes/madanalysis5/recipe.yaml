@@ -81,12 +81,6 @@ tests:
         - lib/madanalysis5/bin/ma5
         - lib/madanalysis5/version.txt
         - lib/madanalysis5/madanalysis/input/installation_options.dat
-        - etc/conda/activate.d/madanalysis5-activate.sh
-        - etc/conda/activate.d/madanalysis5-activate.csh
-        - etc/conda/activate.d/madanalysis5-activate.fish
-        - etc/conda/deactivate.d/madanalysis5-deactivate.sh
-        - etc/conda/deactivate.d/madanalysis5-deactivate.csh
-        - etc/conda/deactivate.d/madanalysis5-deactivate.fish
   - script:
       file: run_test.sh
     requirements:

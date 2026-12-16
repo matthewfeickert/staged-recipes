@@ -45,8 +45,11 @@ ln -s ../../../../../include/ExRootAnalysis "${MA5_BASE}/tools/delphes/external/
 # MA5 looks for libDelphes.so on macOS too
 ln -s "../../../libDelphes${SHLIB_EXT}" "${MA5_BASE}/tools/delphes/libDelphes.so"
 
+# A wrapper instead of a link to bin/ma5, so that ma5 runs this environment's
+# Python and programs without activation (see ma5_wrapper.sh)
 mkdir -p "${PREFIX}/bin"
-ln -s ../lib/madanalysis5/bin/ma5 "${PREFIX}/bin/ma5"
+sed "s|@PREFIX@|${PREFIX}|g" "${RECIPE_DIR}/ma5_wrapper.sh" > "${PREFIX}/bin/ma5"
+chmod 755 "${PREFIX}/bin/ma5"
 
 # Compile SampleAnalyzer and run MA5's own test programs.
 # prebuilt = 1 only skips the build when the libraries already exist.
@@ -68,11 +71,3 @@ test -x "${MA5_BASE}/tools/SampleAnalyzer/Bin/TestSampleAnalyzer"
 # Remove build-time state that must not be shipped
 find "${MA5_BASE}" -name '*.log' -delete
 rm -f "${MA5_BASE}/tools/architecture.ma5" "${MA5_BASE}/.ma5history" "${MA5_BASE}/.github_meta.log"
-
-# Set MA5_BASE when the environment is activated
-for script in activate deactivate; do
-    mkdir -p "${PREFIX}/etc/conda/${script}.d"
-    for shell in sh csh fish; do
-        cp "${RECIPE_DIR}/${script}.${shell}" "${PREFIX}/etc/conda/${script}.d/${PKG_NAME}-${script}.${shell}"
-    done
-done

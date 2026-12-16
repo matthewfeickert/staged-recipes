@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
-# MA5_BASE is set by the package's activation script
-test "${MA5_BASE}" = "${PREFIX}/lib/madanalysis5"
+MA5_BASE="${PREFIX}/lib/madanalysis5"
 test -d "${MA5_BASE}"
 
-ma5 --version
-ma5 --help
+# The package works without activation, so it ships no activation scripts.
+# Everything below runs without the test environment's activation: an empty
+# environment and only the system directories on PATH.
+test -z "$(find "${PREFIX}/etc/conda/activate.d" "${PREFIX}/etc/conda/deactivate.d" -name 'madanalysis5*' 2>/dev/null)"
+no_activation() {
+    env -i HOME="${HOME}" PATH=/usr/bin:/bin "$@"
+}
+
+no_activation "${PREFIX}/bin/ma5" --version
+no_activation "${PREFIX}/bin/ma5" --help
 
 # The shipped libraries must be used as they are: no rebuild, and no writes
 # into the installation
@@ -26,7 +33,7 @@ for path in [*root.rglob("*.py"), root / "bin" / "ma5"]:
 
 # example.ma5 imports the 10-event LHE file that ships with MadAnalysis 5
 cp "${MA5_BASE}/madanalysis/input/example.lhe" .
-ma5 --script example.ma5 2>&1 | tee ma5_log.txt
+no_activation "${PREFIX}/bin/ma5" --script example.ma5 2>&1 | tee ma5_log.txt
 
 # MA5 exits with status 0 on most errors
 if grep -q "MA5-ERROR" ma5_log.txt; then exit 1; fi
@@ -39,22 +46,29 @@ test -s example/Output/SAF/_zz/MadAnalysis5job_0/Histograms/histos.saf
 # example.lhe holds 10 events
 grep -A1 "nevents" example/Output/SAF/_zz/_zz.saf | grep -qE "^[^#]+ 10 "
 
-# Run the compiled analysis outside a ma5 session, as in expert mode. It needs
-# MA5_BASE from the environment and finds its libraries through RPATH.
+# Run the compiled analysis outside a ma5 session, as in expert mode. It only
+# needs MA5_BASE and finds its libraries through RPATH.
 (
     cd example/Build
-    env -u LD_LIBRARY_PATH -u DYLD_LIBRARY_PATH ./MadAnalysis5job ../Input/_zz.list 2>&1 | tee ../../job_log.txt
+    no_activation MA5_BASE="${MA5_BASE}" ./MadAnalysis5job ../Input/_zz.list 2>&1 | tee ../../job_log.txt
 )
 grep -q "Total number of processed events: 10\." job_log.txt
 if grep -qE "ERROR|Segmentation" job_log.txt; then exit 1; fi
+# Users set MA5_BASE with the setup.sh that MA5 writes next to the job
+(
+    cd example/Build
+    no_activation bash -c '. ./setup.sh && ./MadAnalysis5job ../Input/_zz.list' 2>&1 | tee ../../job_setup_log.txt
+)
+grep -q "Total number of processed events: 10\." job_setup_log.txt
+
 
 # Run the Delphes fast simulation, with the default (CMS) card
-ma5 --recolevel --forced --script example_delphes.ma5 2>&1 | tee delphes_log.txt
+no_activation "${PREFIX}/bin/ma5" --recolevel --forced --script example_delphes.ma5 2>&1 | tee delphes_log.txt
 if grep -qE "MA5-ERROR|segmentation violation" delphes_log.txt; then exit 1; fi
 grep -q "Total number of processed events: 10\." delphes_log.txt
 test -s example_delphes/Output/SAF/_zz/RecoEvents0_0/DelphesEvents.root
 
-python test_mg5_interface.py "${MA5_BASE}"
+no_activation "${PREFIX}/bin/python" test_mg5_interface.py "${MA5_BASE}"
 
 find "${MA5_BASE}" -not -path '*/__pycache__*' | sort > files_after.txt
 diff files_before.txt files_after.txt
