@@ -61,6 +61,13 @@ if grep -qE "ERROR|Segmentation" job_log.txt; then exit 1; fi
 )
 grep -q "Total number of processed events: 10\." job_setup_log.txt
 
+# Regression test for patches/refuse-to-replace-Delphes-in-a-prebuilt-installation.patch:
+# installing DelphesMA5tune must fail before it deactivates Delphes, which the
+# Delphes example below and the file list at the end check
+printf 'install delphesMA5tune\ninstall PADForMA5tune\n' > ma5tune.ma5
+no_activation "${PREFIX}/bin/ma5" --forced --script ma5tune.ma5 2>&1 | tee ma5tune_log.txt
+test "$(grep -c "DelphesMA5tune and the PADForMA5tune are not available" ma5tune_log.txt)" -eq 2
+if grep -q "Deactivating" ma5tune_log.txt; then exit 1; fi
 
 # Run the Delphes fast simulation, with the default (CMS) card
 no_activation "${PREFIX}/bin/ma5" --recolevel --forced --script example_delphes.ma5 2>&1 | tee delphes_log.txt

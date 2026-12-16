@@ -17,6 +17,7 @@ source:
     - patches/fix-invalid-escape-sequences-in-string-literals.patch
     - patches/delete-Delphes-before-its-reader-and-writer.patch
     - patches/install-PADForSFS-into-the-MadAnalysis-5-directory.patch
+    - patches/refuse-to-replace-Delphes-in-a-prebuilt-installation.patch
 
 build:
   number: 0
