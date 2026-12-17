@@ -36,7 +36,9 @@ EOT
 # Present Delphes in the layout of a Delphes source tree, where MA5's own
 # 'install delphes' puts it. Do not use delphes_libs = ${PREFIX}/lib instead:
 # to switch to DelphesMA5tune, MA5 renames the directory that holds libDelphes
-# (InstallDelphes.Deactivate).
+# (InstallDelphes.Deactivate). The refuse-to-replace-Delphes patch blocks the
+# known ways to get there, but if one is missed it must rename this tree of
+# links, never ${PREFIX}/lib.
 mkdir -p "${MA5_BASE}/tools/delphes/external"
 for name in classes modules; do
     ln -s "../../../../include/${name}" "${MA5_BASE}/tools/delphes/${name}"
@@ -47,7 +49,6 @@ ln -s "../../../libDelphes${SHLIB_EXT}" "${MA5_BASE}/tools/delphes/libDelphes.so
 
 # A wrapper instead of a link to bin/ma5, so that ma5 runs this environment's
 # Python and programs without activation (see ma5_wrapper.sh)
-mkdir -p "${PREFIX}/bin"
 sed "s|@PREFIX@|${PREFIX}|g" "${RECIPE_DIR}/ma5_wrapper.sh" > "${PREFIX}/bin/ma5"
 chmod 755 "${PREFIX}/bin/ma5"
 

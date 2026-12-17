@@ -44,9 +44,7 @@ cp "${MA5_BASE}/madanalysis/input/example.lhe" .
 no_activation "${PREFIX}/bin/ma5" --script example.ma5 2>&1 | tee ma5_log.txt
 
 # MA5 exits with status 0 on most errors
-if grep -q "MA5-ERROR" ma5_log.txt; then exit 1; fi
-if grep -q "SyntaxWarning" ma5_log.txt; then exit 1; fi
-if grep -q "Building SampleAnalyzer libraries" ma5_log.txt; then exit 1; fi
+if grep -qE "MA5-ERROR|SyntaxWarning|Building SampleAnalyzer libraries" ma5_log.txt; then exit 1; fi
 grep -q "Using the pre-built MadAnalysis libraries" ma5_log.txt
 test -x example/Build/MadAnalysis5job
 test -s example/Output/HTML/MadAnalysis5job_0/index.html
@@ -64,7 +62,6 @@ grep -A1 "nevents" example/Output/SAF/_zz/_zz.saf | grep -qE "^[^#]+ 10 "
     make 2>&1 | tee ../../make_log.txt
     env -u LD_LIBRARY_PATH -u DYLD_LIBRARY_PATH ./MadAnalysis5job ../Input/_zz.list 2>&1 | tee ../../job_log.txt
 )
-test -x example/Build/MadAnalysis5job
 grep -q "Total number of processed events: 10\." job_log.txt
 if grep -qE "ERROR|Segmentation" job_log.txt; then exit 1; fi
 # Without activation, the setup.sh that MA5 writes next to the job sets MA5_BASE
