@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
-MA5_BASE="${PREFIX}/lib/madanalysis5"
+# MA5_BASE is set by the package's activation script
+test "${MA5_BASE}" = "${PREFIX}/lib/madanalysis5"
 test -d "${MA5_BASE}"
 
-# The package works without activation, so it ships no activation scripts.
-# Everything below runs without the test environment's activation: an empty
-# environment and only the system directories on PATH.
-test -z "$(find "${PREFIX}/etc/conda/activate.d" "${PREFIX}/etc/conda/deactivate.d" -name 'madanalysis5*' 2>/dev/null)"
+# The deactivation script restores a value set before activation
+(
+    export CONDA_PREFIX="${PREFIX}" MA5_BASE=/original
+    . "${PREFIX}/etc/conda/activate.d/madanalysis5-activate.sh"
+    test "${MA5_BASE}" = "${PREFIX}/lib/madanalysis5"
+    . "${PREFIX}/etc/conda/deactivate.d/madanalysis5-deactivate.sh"
+    test "${MA5_BASE}" = /original
+)
+
+# ma5 itself also works without activation, so the tests below that run it use
+# an empty environment with only the system directories on PATH
 no_activation() {
     env -i HOME="${HOME}" PATH=/usr/bin:/bin "$@"
 }
@@ -46,15 +54,20 @@ test -s example/Output/SAF/_zz/MadAnalysis5job_0/Histograms/histos.saf
 # example.lhe holds 10 events
 grep -A1 "nevents" example/Output/SAF/_zz/_zz.saf | grep -qE "^[^#]+ 10 "
 
-# Run the compiled analysis outside a ma5 session, as in expert mode. It only
-# needs MA5_BASE and finds its libraries through RPATH.
+# Rebuild and run the analysis outside a ma5 session, as in expert mode, in the
+# activated environment without sourcing setup.sh. The Makefile and the job
+# need MA5_BASE from the activation script, and the job finds its libraries
+# through RPATH.
 (
     cd example/Build
-    no_activation MA5_BASE="${MA5_BASE}" ./MadAnalysis5job ../Input/_zz.list 2>&1 | tee ../../job_log.txt
+    make clean
+    make 2>&1 | tee ../../make_log.txt
+    env -u LD_LIBRARY_PATH -u DYLD_LIBRARY_PATH ./MadAnalysis5job ../Input/_zz.list 2>&1 | tee ../../job_log.txt
 )
+test -x example/Build/MadAnalysis5job
 grep -q "Total number of processed events: 10\." job_log.txt
 if grep -qE "ERROR|Segmentation" job_log.txt; then exit 1; fi
-# Users set MA5_BASE with the setup.sh that MA5 writes next to the job
+# Without activation, the setup.sh that MA5 writes next to the job sets MA5_BASE
 (
     cd example/Build
     no_activation bash -c '. ./setup.sh && ./MadAnalysis5job ../Input/_zz.list' 2>&1 | tee ../../job_setup_log.txt

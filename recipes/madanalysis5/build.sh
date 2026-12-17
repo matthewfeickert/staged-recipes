@@ -71,3 +71,12 @@ test -x "${MA5_BASE}/tools/SampleAnalyzer/Bin/TestSampleAnalyzer"
 # Remove build-time state that must not be shipped
 find "${MA5_BASE}" -name '*.log' -delete
 rm -f "${MA5_BASE}/tools/architecture.ma5" "${MA5_BASE}/.ma5history" "${MA5_BASE}/.github_meta.log"
+
+# Set MA5_BASE when the environment is activated, for analyses compiled and run
+# outside a ma5 session
+for script in activate deactivate; do
+    mkdir -p "${PREFIX}/etc/conda/${script}.d"
+    for shell in sh csh fish; do
+        cp "${RECIPE_DIR}/${script}.${shell}" "${PREFIX}/etc/conda/${script}.d/${PKG_NAME}-${script}.${shell}"
+    done
+done
