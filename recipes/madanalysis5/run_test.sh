@@ -88,7 +88,11 @@ if grep -qE "MA5-ERROR|segmentation violation" delphes_log.txt; then exit 1; fi
 grep -q "Total number of processed events: 10\." delphes_log.txt
 test -s example_delphes/Output/SAF/_zz/RecoEvents0_0/DelphesEvents.root
 
-no_activation "${PREFIX}/bin/python" test_mg5_interface.py "${MA5_BASE}"
+# MG5aMC uses MadAnalysis 5 through its Python API, not through ma5. Run it
+# with the environment as mg5amcnlo's mg5_aMC wrapper sets it up without
+# activation: only the environment's bin directory added to the system PATH.
+# MadAnalysis 5 needs make, which conda-forge's Docker images don't have.
+env -i HOME="${HOME}" PATH="${PREFIX}/bin:/usr/bin:/bin" "${PREFIX}/bin/python" test_mg5_interface.py "${MA5_BASE}"
 
 find "${MA5_BASE}" -not -path '*/__pycache__*' | sort > files_after.txt
 diff files_before.txt files_after.txt
