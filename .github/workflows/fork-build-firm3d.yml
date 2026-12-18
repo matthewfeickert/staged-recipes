@@ -1,0 +1,237 @@
+# Temporary workflow for building recipes/firm3d on the fork.
+# Lives only on the ci/firm3d-v1.0.0-build branch; never merge it.
+name: Fork build (firm3d)
+
+on:
+  push:
+    branches:
+      - ci/firm3d-v1.0.0-build
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker-linux64:
+    # As the staged-recipes Azure linux_64 job: all Python variants of the
+    # conda-forge pinning, built and tested in conda-forge's Docker image
+    name: linux64 in conda-forge Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run docker build
+        run: |
+          mkdir -p build_artifacts/{noarch,linux-64}/
+          export CI=azure
+          export CONFIG=linux64
+          export DOCKER_IMAGE=quay.io/condaforge/linux-anvil-x86_64:alma9
+          export AZURE=True
+          .scripts/run_docker_build.sh
+
+  win64:
+    # As the staged-recipes Azure win_64 job: all Python variants of the
+    # conda-forge pinning, built and tested with the same script and image
+    name: win64 as in staged-recipes Azure CI
+    runs-on: windows-2022
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build recipes
+        shell: cmd
+        env:
+          CI: azure
+          CONFIG: win64
+          CONDA_BLD_PATH: D:\bld
+          MINIFORGE_HOME: D:\Miniforge
+        run: |
+          call .scripts\run_win_build.bat
+
+  booz-xform-win64:
+    # Diagnostic: the firm3d tests abort on Windows inside Booz_xform.run().
+    # Run booz_xform alone, without firm3d, on the same wout files.
+    name: booz_xform alone on win64
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          run-install: false
+
+      - name: Read wout files and run booz_xform
+        shell: bash
+        run: |
+          base=https://github.com/ColumbiaStellaratorTheory/firm3d/raw/refs/tags/v1.0.0/tests/test_files
+          for f in wout_LandremanPaul2021_QA_lowres.nc wout_n3are_R7.75B5.7.nc boozmn_n3are_R7.75B5.7.nc; do
+            curl -fsSL -o "$f" "$base/$f"
+          done
+          cat > check.py <<'EOP'
+          import sys
+          from booz_xform import Booz_xform
+          step, path, mboz = sys.argv[1], sys.argv[2], int(sys.argv[3])
+          b = Booz_xform()
+          if step == "boozmn":
+              b.read_boozmn(path)
+          else:
+              b.read_wout(path, True)
+              print("read_wout done", flush=True)
+              b.verbose = 0
+              b.mboz = mboz
+              b.nboz = mboz
+              b.run()
+          print(step, path, mboz, "OK", flush=True)
+          EOP
+          status=0
+          for args in "boozmn boozmn_n3are_R7.75B5.7.nc 32" \
+                      "wout wout_LandremanPaul2021_QA_lowres.nc 32" \
+                      "wout wout_n3are_R7.75B5.7.nc 32" \
+                      "wout wout_n3are_R7.75B5.7.nc 10"; do
+            echo "=== $args"
+            pixi exec --spec booz_xform --spec "python 3.11.*" -- \
+              python -X faulthandler check.py $args || { echo "EXIT $? for: $args"; status=1; }
+          done
+          pixi exec --spec booz_xform --spec "python 3.11.*" -- python -c "import booz_xform, importlib.metadata as m; print(m.version('booz_xform'), booz_xform.__file__)"
+          exit $status
+
+  firm3d-win64-diagnose:
+    # Diagnostic: the firm3d tests abort on Windows inside Booz_xform.run(),
+    # while booz_xform alone works. Build firm3d without tests and narrow
+    # down which combination aborts, each case in its own process.
+    name: firm3d win64 diagnosis
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          run-install: false
+
+      - name: Build without tests
+        shell: bash
+        run: |
+          cat > "${RUNNER_TEMP}/pins.yaml" <<EOT
+          python:
+            - 3.11.* *_cpython
+          numpy:
+            - '2'
+          cxx_compiler:
+            - vs
+          cxx_compiler_version:
+            - '2022'
+          gsl:
+            - '2.7'
+          libboost_headers:
+            - '1.88'
+          EOT
+          pixi exec --spec rattler-build -- rattler-build build \
+            --recipe recipes/firm3d \
+            -m .ci_support/win64.yaml \
+            -m "${RUNNER_TEMP}/pins.yaml" \
+            --test skip \
+            --output-dir "${RUNNER_TEMP}/output"
+
+      - name: Narrow down the abort
+        shell: bash
+        run: |
+          chan="file:///$(cygpath -m "${RUNNER_TEMP}/output")"
+          mkdir diag && cd diag
+          curl -fsSL https://github.com/ColumbiaStellaratorTheory/firm3d/archive/refs/tags/v1.0.0.tar.gz | tar xz
+          mv firm3d-1.0.0/tests tests
+          wout=tests/test_files/wout_n3are_R7.75B5.7.nc
+          boozmn=tests/test_files/boozmn_n3are_R7.75B5.7.nc
+          run() {
+            pixi exec -c "$chan" -c conda-forge --spec firm3d --spec "python 3.11.*" \
+              --spec "numpy <2.4" --spec pytest -- "$@"
+          }
+          run python -c "import firm3dpp, booz_xform, importlib.metadata as m; print(m.version('booz_xform'))"
+          cat > booz_run.py <<'EOP'
+          import sys
+          for mod in sys.argv[2:]:
+              __import__(mod)
+              print("imported", mod, flush=True)
+          from booz_xform import Booz_xform
+          b = Booz_xform()
+          b.read_wout(sys.argv[1], True)
+          b.verbose = 0
+          b.mboz = 32
+          b.nboz = 32
+          b.run()
+          print("booz run OK", flush=True)
+          EOP
+          cat > bri.py <<'EOP'
+          import sys
+          from firm3d.field.boozermagneticfield import BoozerRadialInterpolant
+          for path in sys.argv[1:]:
+              BoozerRadialInterpolant(path, 3)
+              print("BoozerRadialInterpolant OK", path, flush=True)
+          EOP
+          check() {
+            echo "=== $*"
+            run "$@" && echo "--- OK" || echo "--- EXIT $?"
+          }
+          check python -X faulthandler booz_run.py $wout
+          check python -X faulthandler booz_run.py $wout numpy scipy
+          check python -X faulthandler booz_run.py $wout firm3dpp
+          check python -X faulthandler booz_run.py $wout firm3d.field.boozermagneticfield
+          check python -X faulthandler bri.py $wout
+          check python -X faulthandler bri.py $boozmn $wout
+          export OMP_NUM_THREADS=1
+          echo "OMP_NUM_THREADS=1"
+          check python -X faulthandler booz_run.py $wout firm3dpp
+          check python -X faulthandler bri.py $boozmn $wout
+          unset OMP_NUM_THREADS
+          echo "=== each test in its own process"
+          run pytest --collect-only -q tests | grep '::' > nodeids.txt
+          while read -r id; do
+            if run pytest -q -p no:cacheprovider "$id" > out.txt 2>&1; then
+              echo "PASS $id"
+            else
+              echo "FAIL($?) $id"; grep -E "^E |Fatal" out.txt | head -3
+            fi
+          done < nodeids.txt
+
+  build:
+    name: ${{ matrix.config }} python ${{ matrix.python }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-15-intel, config: osx64, python: "3.10.* *_cpython"}
+          - {runner: macos-15-intel, config: osx64, python: "3.14.* *_cp314"}
+          - {runner: macos-latest, config: osx_arm64, python: "3.10.* *_cpython"}
+          - {runner: macos-latest, config: osx_arm64, python: "3.14.* *_cp314"}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          run-install: false
+
+      - name: Write variant config
+        run: |
+          # As in a local staged-recipes build: .ci_support/<config>.yaml plus
+          # the global pins this recipe needs
+          cat > "${RUNNER_TEMP}/pins.yaml" <<EOT
+          python:
+            - ${{ matrix.python }}
+          numpy:
+            - '2'
+          EOT
+          cat "${RUNNER_TEMP}/pins.yaml"
+
+      - name: Build and test
+        run: |
+          pixi exec --spec rattler-build -- rattler-build build \
+            --recipe recipes/firm3d \
+            -m .ci_support/${{ matrix.config }}.yaml \
+            -m "${RUNNER_TEMP}/pins.yaml" \
+            --output-dir "${RUNNER_TEMP}/output"
