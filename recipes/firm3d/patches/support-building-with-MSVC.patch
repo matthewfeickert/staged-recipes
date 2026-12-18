@@ -1,4 +1,4 @@
-From 05c0b48bf5709d244044ef1648379198d1f3c429 Mon Sep 17 00:00:00 2001
+From c5d2696f807f16d425eeea58b13eb7e68b448373 Mon Sep 17 00:00:00 2001
 From: Matthew Feickert <matthew.feickert@cern.ch>
 Date: Fri, 18 Dec 2026 01:27:50 -0700
 Subject: [PATCH] Support building with MSVC
@@ -8,19 +8,22 @@ Subject: [PATCH] Support building with MSVC
   Defining it in regular_grid_interpolant_3d_impl.h is not enough, as
   other headers include cmath first, so define it for the whole build.
 * Use the LLVM OpenMP runtime (-openmp:llvm) instead of the default vcomp
-  one. vcomp only supports OpenMP 2.0 and rejects '#pragma omp simd' with
-  error C7660, and on conda-forge other packages, such as booz_xform, use
-  llvm-openmp on Windows. Two OpenMP runtimes in one process abort.
+  one. On conda-forge other packages, such as booz_xform, use llvm-openmp
+  on Windows, and two OpenMP runtimes in one process abort.
   https://conda-forge.org/docs/maintainer/knowledge_base/#openmp
+* MSVC rejects '#pragma omp simd' with error C7660 unless
+  -openmp:experimental is set. Skip the pragma for MSVC, as it is only a
+  vectorization hint.
 ---
- CMakeLists.txt | 11 +++++++++++
- 1 file changed, 11 insertions(+)
+ CMakeLists.txt                           | 10 ++++++++++
+ src/firm3dpp/boozerradialinterpolant.cpp |  4 ++++
+ 2 files changed, 14 insertions(+)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 8c3dc470..058bea9c 100644
+index 8c3dc470..ddefd2c5 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -67,6 +67,17 @@ else()
+@@ -67,6 +67,16 @@ else()
  endif()
  # Ensure all code used from Eigen does not have LGPL license:
  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DEIGEN_MPL2_ONLY")
@@ -29,12 +32,35 @@ index 8c3dc470..058bea9c 100644
 +    # be set before the first include of math.h or cmath in every source.
 +    add_compile_definitions(_USE_MATH_DEFINES)
 +    # Use the LLVM OpenMP runtime (-openmp:llvm) instead of the default
-+    # vcomp one: vcomp only supports OpenMP 2.0 and rejects
-+    # '#pragma omp simd' (error C7660), and conda-forge packages on Windows
-+    # use llvm-openmp, which cannot be mixed with vcomp in one process.
++    # vcomp one, as conda-forge packages on Windows use llvm-openmp, which
++    # cannot be mixed with vcomp in one process.
 +    # OpenMP_RUNTIME_MSVC needs CMake >=3.30.
 +    set(OpenMP_RUNTIME_MSVC llvm)
 +endif()
  message(STATUS "CMAKE_CXX_FLAGS are ${CMAKE_CXX_FLAGS}")
  
  find_package(OpenMP)
+diff --git a/src/firm3dpp/boozerradialinterpolant.cpp b/src/firm3dpp/boozerradialinterpolant.cpp
+index 90012f9c..e43ad253 100644
+--- a/src/firm3dpp/boozerradialinterpolant.cpp
++++ b/src/firm3dpp/boozerradialinterpolant.cpp
+@@ -85,7 +85,9 @@ void compute_kmnc_kmns(Array& kmnc, Array& kmns, Array& rmnc, Array& drmncds, Ar
+             double dnuds = 0.;
+             double dnudtheta = 0.;
+             double dnudzeta = 0.;
++#ifndef _MSC_VER // MSVC only accepts 'omp simd' with -openmp:experimental
+             #pragma omp simd
++#endif
+             for (int im=0; im < num_modes; ++im) {
+                 B += bmnc_array[isurf*num_modes+im]*cos_angles[im] + bmns_array[isurf*num_modes+im]*sin_angles[im];
+                 R += rmnc_array[isurf*num_modes+im]*cos_angles[im] + rmns_array[isurf*num_modes+im]*sin_angles[im];
+@@ -197,7 +199,9 @@ void compute_kmns(Array& kmns, Array& rmnc, Array& drmncds, Array& zmns, Array&
+             double dnuds = 0.;
+             double dnudtheta = 0.;
+             double dnudzeta =  0.;
++#ifndef _MSC_VER // MSVC only accepts 'omp simd' with -openmp:experimental
+             #pragma omp simd
++#endif
+             for (std::size_t im=0; im < num_modes; ++im) {
+                 B += bmnc_array[isurf*num_modes+im]*cos_angles[im];
+                 R += rmnc_array[isurf*num_modes+im]*cos_angles[im];
