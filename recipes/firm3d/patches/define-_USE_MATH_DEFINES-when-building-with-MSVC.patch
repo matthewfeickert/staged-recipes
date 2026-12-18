@@ -1,0 +1,29 @@
+From d33976098011c28925ed54e156f60fcec962ff6a Mon Sep 17 00:00:00 2001
+From: Matthew Feickert <matthew.feickert@cern.ch>
+Date: Fri, 18 Dec 2026 01:27:50 -0700
+Subject: [PATCH] Define _USE_MATH_DEFINES when building with MSVC
+
+The code uses M_PI, which the MSVC math.h only defines when
+_USE_MATH_DEFINES is set before math.h or cmath is first included.
+Defining it in regular_grid_interpolant_3d_impl.h is not enough, as other
+headers include cmath first, so define it for the whole build.
+---
+ CMakeLists.txt | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 8c3dc470..3cccd863 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -67,6 +67,11 @@ else()
+ endif()
+ # Ensure all code used from Eigen does not have LGPL license:
+ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DEIGEN_MPL2_ONLY")
++if(MSVC)
++    # The MSVC math.h only defines M_PI with _USE_MATH_DEFINES, which has to
++    # be set before the first include of math.h or cmath in every source.
++    add_compile_definitions(_USE_MATH_DEFINES)
++endif()
+ message(STATUS "CMAKE_CXX_FLAGS are ${CMAKE_CXX_FLAGS}")
+ 
+ find_package(OpenMP)

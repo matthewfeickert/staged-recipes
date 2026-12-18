@@ -19,14 +19,13 @@ source:
     - patches/set-the-package-version-to-1.0.0.patch
     - patches/remove-nptyping-from-the-runtime-dependencies.patch
     - patches/remove-wheel-from-the-build-requirements.patch
+    - patches/define-_USE_MATH_DEFINES-when-building-with-MSVC.patch
     # The MIT license was added on the upstream default branch after v1.0.0
     # TODO: Remove for the next release, which will include it
     - patches/create-LICENSE.patch
 
 build:
   number: 0
-  skip:
-    - win
   script:
     env:
       CMAKE_GENERATOR: Ninja
