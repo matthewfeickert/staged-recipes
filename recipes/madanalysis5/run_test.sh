@@ -44,7 +44,7 @@ cp "${MA5_BASE}/madanalysis/input/example.lhe" .
 no_activation "${PREFIX}/bin/ma5" --script example.ma5 2>&1 | tee ma5_log.txt
 
 # MA5 exits with status 0 on most errors
-if grep -qE "MA5-ERROR|SyntaxWarning|Building SampleAnalyzer libraries" ma5_log.txt; then exit 1; fi
+if grep -E "MA5-ERROR|SyntaxWarning|Building SampleAnalyzer libraries" ma5_log.txt; then exit 1; fi
 grep -q "Using the pre-built MadAnalysis libraries" ma5_log.txt
 test -x example/Build/MadAnalysis5job
 test -s example/Output/HTML/MadAnalysis5job_0/index.html
