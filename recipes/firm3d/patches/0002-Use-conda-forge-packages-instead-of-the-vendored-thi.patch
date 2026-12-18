@@ -1,8 +1,8 @@
 From 74b015c2173a36d5a82b8dd339923507b81d2765 Mon Sep 17 00:00:00 2001
 From: Matthew Feickert <matthew.feickert@cern.ch>
 Date: Thu, 17 Dec 2026 21:43:13 -0700
-Subject: [PATCH 2/6] Use conda-forge packages instead of the vendored
- thirdparty submodules
+Subject: [PATCH] Use conda-forge packages instead of the vendored thirdparty
+ submodules
 
 conda-forge requires all dependencies to come from conda packages, so the
 git submodules under thirdparty/ are not used.

@@ -1,7 +1,7 @@
 From 903a90960d55bcf2b3e139f617ff099963625339 Mon Sep 17 00:00:00 2001
 From: Matthew Feickert <matthew.feickert@cern.ch>
 Date: Thu, 17 Dec 2026 21:43:44 -0700
-Subject: [PATCH 3/6] Port to the xtensor >=0.26 and xsimd >=8 APIs
+Subject: [PATCH] Port to the xtensor >=0.26 and xsimd >=8 APIs
 
 The vendored xtensor and xsimd submodules are from 2020, while conda-forge
 ships xtensor 0.27 and xsimd 13, which changed their APIs:

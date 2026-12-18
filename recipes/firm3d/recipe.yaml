@@ -18,6 +18,7 @@ source:
     - patches/0004-Install-the-firm3d-Python-package-in-non-editable-in.patch
     - patches/0005-Set-the-package-version-to-1.0.0.patch
     - patches/0006-Remove-nptyping-from-the-runtime-dependencies.patch
+    - patches/0007-Remove-wheel-from-the-build-requirements.patch
 
 build:
   number: 0
@@ -45,7 +46,6 @@ requirements:
     - python
     - pip
     - setuptools
-    - wheel
     - pybind11 <=2.13.6
     - numpy
     - libboost-headers

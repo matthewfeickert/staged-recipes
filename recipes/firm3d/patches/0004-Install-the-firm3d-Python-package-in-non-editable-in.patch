@@ -1,8 +1,7 @@
 From 89a9c2c15977165e26928305836276ce66c7ef5f Mon Sep 17 00:00:00 2001
 From: Matthew Feickert <matthew.feickert@cern.ch>
 Date: Thu, 17 Dec 2026 21:46:17 -0700
-Subject: [PATCH 4/6] Install the firm3d Python package in non-editable
- installs
+Subject: [PATCH] Install the firm3d Python package in non-editable installs
 
 src/firm3d has no __init__.py, so it is an implicit namespace package,
 which the 'find:' directive of setuptools does not discover. A
