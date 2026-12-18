@@ -1,0 +1,34 @@
+From def85ce46a1f3b841cda244d3cb0ac0c4cbd9254 Mon Sep 17 00:00:00 2001
+From: Matthew Feickert <matthew.feickert@cern.ch>
+Date: Fri, 18 Dec 2026 01:27:50 -0700
+Subject: [PATCH] Support building with MSVC
+
+* The code uses M_PI, which the MSVC math.h only defines when
+  _USE_MATH_DEFINES is set before math.h or cmath is first included.
+  Defining it in regular_grid_interpolant_3d_impl.h is not enough, as
+  other headers include cmath first, so define it for the whole build.
+* The default MSVC OpenMP runtime only supports OpenMP 2.0 and rejects
+  '#pragma omp simd' with error C7660, so use the experimental one.
+---
+ CMakeLists.txt | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 8c3dc470..32379bfe 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -67,6 +67,14 @@ else()
+ endif()
+ # Ensure all code used from Eigen does not have LGPL license:
+ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DEIGEN_MPL2_ONLY")
++if(MSVC)
++    # The MSVC math.h only defines M_PI with _USE_MATH_DEFINES, which has to
++    # be set before the first include of math.h or cmath in every source.
++    add_compile_definitions(_USE_MATH_DEFINES)
++    # The default MSVC OpenMP 2.0 runtime rejects '#pragma omp simd' (error
++    # C7660), which the experimental one supports. Needs CMake >=3.30.
++    set(OpenMP_RUNTIME_MSVC experimental)
++endif()
+ message(STATUS "CMAKE_CXX_FLAGS are ${CMAKE_CXX_FLAGS}")
+ 
+ find_package(OpenMP)
