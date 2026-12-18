@@ -19,6 +19,9 @@ source:
     - patches/set-the-package-version-to-1.0.0.patch
     - patches/remove-nptyping-from-the-runtime-dependencies.patch
     - patches/remove-wheel-from-the-build-requirements.patch
+    # The MIT license was added on the upstream default branch after v1.0.0
+    # TODO: Remove for the next release, which will include it
+    - patches/create-LICENSE.patch
 
 build:
   number: 0
@@ -104,7 +107,8 @@ about:
     equations of motion are integrated in magnetic fields represented in Boozer
     coordinates, including VMEC equilibria and Alfven eigenmodes from AE3D or
     FAR3D.
-  license: LGPL-3.0-only
+  license: MIT
+  license_file: LICENSE
   repository: https://github.com/ColumbiaStellaratorTheory/firm3d
   documentation: https://firm3d.readthedocs.io/
 
