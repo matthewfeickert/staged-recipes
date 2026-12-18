@@ -12,13 +12,13 @@ source:
   url: https://github.com/ColumbiaStellaratorTheory/firm3d/archive/refs/tags/v${{ version }}.tar.gz
   sha256: 4ac71c86e3ec567b3386eedfa084cab14549c8458b66279f23da392be873904e
   patches:
-    - patches/0001-Remove-jupyter-from-the-runtime-dependencies.patch
-    - patches/0002-Use-conda-forge-packages-instead-of-the-vendored-thi.patch
-    - patches/0003-Port-to-the-xtensor-0.26-and-xsimd-8-APIs.patch
-    - patches/0004-Install-the-firm3d-Python-package-in-non-editable-in.patch
-    - patches/0005-Set-the-package-version-to-1.0.0.patch
-    - patches/0006-Remove-nptyping-from-the-runtime-dependencies.patch
-    - patches/0007-Remove-wheel-from-the-build-requirements.patch
+    - patches/remove-jupyter-from-the-runtime-dependencies.patch
+    - patches/use-conda-forge-packages-instead-of-the-vendored-thirdparty-submodules.patch
+    - patches/port-to-the-xtensor-0.26-and-xsimd-8-APIs.patch
+    - patches/install-the-firm3d-Python-package-in-non-editable-installs.patch
+    - patches/set-the-package-version-to-1.0.0.patch
+    - patches/remove-nptyping-from-the-runtime-dependencies.patch
+    - patches/remove-wheel-from-the-build-requirements.patch
 
 build:
   number: 0
