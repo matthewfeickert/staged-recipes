@@ -30,6 +30,12 @@ build:
     env:
       CMAKE_GENERATOR: Ninja
     content:
+      - if: win
+        then:
+          # The vs2022 activation sets these for the Visual Studio generators,
+          # and CMake rejects them with the Ninja generator
+          - set CMAKE_GENERATOR_PLATFORM=
+          - set CMAKE_GENERATOR_TOOLSET=
       - ${{ PYTHON }} -m pip install . -vv --no-deps --no-build-isolation
 
 requirements:
